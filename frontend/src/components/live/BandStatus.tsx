@@ -1,9 +1,10 @@
 "use client";
 import { TONE } from "@/lib/colors";
+import type { ReactNode } from "react";
 import type { LiveView } from "@/lib/liveStatus";
 
 /** Bridge → band → wrist → wearer: where the chain breaks, in plain words, with one "what to do" line. */
-export function BandStatus({ view }: { view: LiveView }) {
+export function BandStatus({ view, action }: { view: LiveView; action?: ReactNode }) {
   return (
     <section className="card flex shrink-0 min-w-0 flex-col overflow-hidden rounded-xl" aria-label="Band status">
       <ol className="grid min-w-0 grid-cols-4">
@@ -27,7 +28,8 @@ export function BandStatus({ view }: { view: LiveView }) {
         <div className="flex min-w-0 items-center gap-2 border-t px-4 py-1.5 text-[12.5px]"
           style={{ background: TONE[view.hint.tone].bg, borderColor: TONE[view.hint.tone].fg + "40", color: TONE[view.hint.tone].text }}>
           <span className="shrink-0 font-semibold">What to do:</span>
-          <span className="min-w-0 truncate" title={view.hint.text}>{view.hint.text}</span>
+          <span className="min-w-0 flex-1 truncate" title={view.hint.text}>{view.hint.text}</span>
+          {action}
         </div>
       )}
     </section>

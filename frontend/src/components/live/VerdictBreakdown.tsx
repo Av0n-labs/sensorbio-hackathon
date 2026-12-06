@@ -42,8 +42,10 @@ export function VerdictBreakdown({ frame, state }: { frame: Frame | null; state:
     },
   ];
 
-  const overall: Tone = gated ? "warn" : conf == null ? "neutral" : conf >= thr + 15 ? "ok" : conf >= thr ? "warn" : "bad";
-  const overallText = gated ? "Paused · too much motion" : conf == null ? "No decision yet" : conf >= thr + 15 ? "Confident match" : conf >= thr ? "Match · watch" : "Below threshold";
+  // After the band lost the pulse, a good shape match can't vouch for who put it back on (chain of custody).
+  const custody = !!enrolled && frame?.custody_break_at != null && !gated && frame?.status !== "NO_PULSE";
+  const overall: Tone = custody ? "bad" : gated ? "warn" : conf == null ? "neutral" : conf >= thr + 15 ? "ok" : conf >= thr ? "warn" : "bad";
+  const overallText = custody ? "Unconfirmed · band was off" : gated ? "Paused · too much motion" : conf == null ? "No decision yet" : conf >= thr + 15 ? "Confident match" : conf >= thr ? "Match · watch" : "Below threshold";
 
   return (
     <section className="card flex min-w-0 shrink-0 flex-col rounded-xl px-4 pb-3 pt-2.5">

@@ -22,6 +22,14 @@ from .sim import Sim
 BLOCK_EVERY_MS = 5000
 ANALYZE_EVERY_MS = 1000
 LIVE_STALE_MS = 3000
+# Chain of custody: once enrolled, a band that has no pulse for at least this long (off the wrist, not a brief
+# Bluetooth drop-out) may be on someone else when the pulse comes back. Its data is then quarantined as an
+# "unknown data source" until a person confirms the wearer (POST /api/custody/confirm) or re-enrolls.
+# This does not rely on telling people apart from the pulse shape, which a 12.5 Hz wrist stream can't do reliably.
+CUSTODY_GAP_MS = 10_000
+# A band taken off can also read as a noisy signal (MOTION_GATED) rather than no pulse. Continuous gating for this
+# long is treated the same way; it is longer than ordinary fidgeting so moving while wearing the band rarely trips it.
+CUSTODY_GATED_MS = 20_000
 
 
 class AppState:
@@ -36,6 +44,9 @@ class AppState:
         self.replayer: Optional[replay.Replayer] = None
         self.clients: set = set()
         self.ingest_count = 0
+        self.off_since: Optional[float] = None       # no pulse since (enrolled only)
+        self.off_saw_no_pulse = False
+        self.custody_break_at: Optional[float] = None  # band came off at; data unattributed until confirmed
         self.last_analysis_ms = 0.0
         self.last_block_ms = 0.0
         self.last_live_packet_ms = 0.0
@@ -76,7 +87,8 @@ class AppState:
                 "live_clients": len(self.clients), "ingest_connected": self.ingest_count > 0,
                 "device_id": self.device(), "template_source": self.template_source if e.template else None,
                 "template_device": self.template_device if e.template else None,
-                "sim_hr_offset": self.sim_hr_offset}
+                "sim_hr_offset": self.sim_hr_offset,
+                "custody_break_at": int(self.custody_break_at) if self.custody_break_at is not None else None}
 
     # ---- modes
     def close_recording(self) -> None:
@@ -88,7 +100,32 @@ class AppState:
                 pass
         self.live_fh = self.live_latest_fh = None
 
+    def clear_custody(self) -> None:
+        self.off_since = self.custody_break_at = None
+        self.off_saw_no_pulse = False
+
+    def track_custody(self, f: dict, now_ms: float) -> None:
+        """Mark a custody break after >= CUSTODY_GAP_MS without a pulse (or CUSTODY_GATED_MS of only noisy signal);
+        while broken, verdicts are quarantined."""
+        if self.engine.template is None:
+            self.clear_custody()
+        else:
+            st = f["status"]
+            if st in ("NO_PULSE", "MOTION_GATED"):          # no clean pulse
+                if self.off_since is None:
+                    self.off_since, self.off_saw_no_pulse = now_ms, False
+                self.off_saw_no_pulse |= st == "NO_PULSE"
+            elif st in ("VERIFIED", "UNVERIFIED_WEARER", "ACQUIRING") and self.off_since is not None:
+                gap = CUSTODY_GAP_MS if self.off_saw_no_pulse else CUSTODY_GATED_MS
+                if now_ms - self.off_since >= gap and self.custody_break_at is None:
+                    self.custody_break_at = self.off_since
+                self.off_since = None
+            if self.custody_break_at is not None and st in ("VERIFIED", "UNVERIFIED_WEARER"):
+                f["status"] = "UNVERIFIED_WEARER"
+        f["custody_break_at"] = int(self.custody_break_at) if self.custody_break_at is not None else None
+
     def set_mode(self, mode: str, file: Optional[str] = None) -> None:
+        self.clear_custody()
         self.close_recording()
         self.engine.reset_signal()
         self.last_analysis_ms = 0.0
@@ -145,6 +182,7 @@ class AppState:
         if self.mode == "LIVE" and now_ms - self.last_live_packet_ms > LIVE_STALE_MS:
             f.update(status="NO_PULSE", confidence=None, similarity=None, snr_db=None, hr_bpm=None,
                      live_beat=None, waveform=[])
+        self.track_custody(f, now_ms)
         simulated = self.mode == "SIM_DEMO" or (self.mode == "REPLAY" and "sim" in (self.replay_file or ""))
         link, age = self.link(now_ms)
         f.update({"type": "frame", "mode": self.mode, "simulated": simulated,
@@ -377,6 +415,7 @@ async def enroll(req: Optional[EnrollReq] = Body(default=None)):
     except NotEnoughBeats as e:
         raise HTTPException(409, str(e))
     S.template_source, S.template_device = S.mode, S.device()
+    S.clear_custody()
     await _push_state()
     return res
 
@@ -384,8 +423,18 @@ async def enroll(req: Optional[EnrollReq] = Body(default=None)):
 @app.post("/api/enroll/clear")
 async def enroll_clear():
     S.engine.clear_template()
+    S.clear_custody()
     await _push_state()
     return {"enrolled": False}
+
+
+@app.post("/api/custody/confirm")
+async def custody_confirm():
+    """A coordinator confirms the enrolled participant is wearing the band again after it came off."""
+    was = S.custody_break_at
+    S.clear_custody()
+    await _push_state()
+    return {"ok": True, "cleared": was is not None}
 
 
 @app.post("/api/sim/swap")

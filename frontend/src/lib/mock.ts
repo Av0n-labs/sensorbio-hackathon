@@ -167,6 +167,7 @@ export const mockApi = {
   clear: async () => { template = null; st.enrolled = false; st.participant_id = null; pushState(); return delay({ enrolled: false as const }); },
   swap: async (w?: "A" | "B") => { st.sim_wearer = w ?? (st.sim_wearer === "A" ? "B" : "A"); pushState(); return delay({ wearer: st.sim_wearer }); },
   motion: async (s = 4) => { motionUntil = Date.now() + s * 1000; return delay({ ok: true }); },
+  confirmCustody: async () => { const cleared = st.custody_break_at != null; st.custody_break_at = null; pushState(); return delay({ ok: true, cleared }); },
   simHr: async (delta: number) => { st.sim_hr_offset = delta; pushState(); return delay({ ok: true, sim_hr_offset: delta }); },
   chain: async () => delay({ public_key_hex: PUB, length: chain.length, blocks: chain.slice(-50) }),
   exportChain: async () => delay({ public_key_hex: PUB, blocks: chain.slice() }),

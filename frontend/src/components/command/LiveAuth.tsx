@@ -16,9 +16,9 @@ function Metric({ label, value, unit, hint }: { label: string; value: string; un
   );
 }
 
-export function LiveAuth({ frame, state, view, frameRef, templateRef, actions, timeline, side }: {
+export function LiveAuth({ frame, state, view, frameRef, templateRef, actions, timeline, side, hintAction }: {
   frame: Frame | null; state: State | null; view: LiveView; frameRef: MutableRefObject<Frame | null>; templateRef: MutableRefObject<number[] | null>;
-  actions: ReactNode; timeline: ReactNode; side: ReactNode;
+  actions: ReactNode; timeline: ReactNode; side: ReactNode; hintAction?: ReactNode;
 }) {
   const thr = state?.verify_threshold ?? 60;
   const b = view.banner;
@@ -30,7 +30,7 @@ export function LiveAuth({ frame, state, view, frameRef, templateRef, actions, t
   return (
     <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_380px] gap-3 2xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
-        <BandStatus view={view} />
+        <BandStatus view={view} action={hintAction} />
         {/* Status banner: soft for normal states, solid only for an action-needed mismatch */}
         <motion.div key={b.label} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }}
           className={`flex min-w-0 shrink-0 items-center gap-6 rounded-xl px-5 py-3 [@media(max-height:900px)]:py-2 ${alarm ? "alarm-pulse" : ""}`}

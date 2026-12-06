@@ -2,7 +2,9 @@ export type Status = "ACQUIRING"|"NO_PULSE"|"NOT_ENROLLED"|"MOTION_GATED"|"VERIF
 export type State = { mode: "SIM_DEMO"|"LIVE"|"REPLAY"; replay_file: string|null; sim_wearer: "A"|"B";
   enrolled: boolean; participant_id: string|null; verify_threshold: number; snr_gate_db: number;
   chain_length: number; public_key_hex: string; live_clients: number; ingest_connected: boolean;
-  device_id?: string|null; template_source?: State["mode"]|null; template_device?: string|null; sim_hr_offset?: number };
+  device_id?: string|null; template_source?: State["mode"]|null; template_device?: string|null; sim_hr_offset?: number;
+  /** ms the enrolled band came off the wrist, when the signal since then is not yet attributed to anyone */
+  custody_break_at?: number|null };
 export type Block = { index: number; timestamp_ms: number; device_id: string; participant_id: string|null;
   window_hash: string /*sha256 hex of raw samples*/; n_samples: number; confidence: number|null;
   status: "VERIFIED"|"QUARANTINED"|"GATED"|"UNENROLLED"|"NO_SIGNAL";
@@ -18,7 +20,7 @@ export type Frame = { type: "frame"; timestamp_ms: number; mode: State["mode"]; 
   live_beat: number[]|null /*50 pts, z-scored*/; template_beat: number[]|null /*50 pts*/;
   waveform: number[] /*last 5 s filtered PPG, 50 Hz → 250 pts, scaled to [-1,1]; [] if none*/;
   audit_block: Block|null /*present on the frame that sealed a block, every 5 s*/;
-  device_id?: string|null; link?: Link; last_packet_age_ms?: number|null };
+  device_id?: string|null; link?: Link; last_packet_age_ms?: number|null; custody_break_at?: number|null };
 
 export type Hello = { type: "hello"; state: State; chain: Block[]; template_beat: number[]|null };
 

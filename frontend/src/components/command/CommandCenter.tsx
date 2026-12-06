@@ -15,7 +15,7 @@ import { BaselineCheck } from "@/components/live/BaselineCheck";
 import { useBaseline } from "@/hooks/useBaseline";
 import { VerdictBreakdown } from "@/components/live/VerdictBreakdown";
 import { useHistory } from "@/hooks/useHistory";
-import { liveView } from "@/lib/liveStatus";
+import { fmtClock, liveView } from "@/lib/liveStatus";
 import { Btn } from "@/components/ui/Btn";
 import { BiotrixMark } from "@/components/ui/BiotrixMark";
 import { Pill } from "@/components/ui/Tag";
@@ -137,9 +137,18 @@ export default function CommandCenter() {
       else if (lv.link === "NO_DATA" && prevLink === "NO_BRIDGE") log("iPhone bridge connected · waiting for band data");
     }
   }
+  // Chain of custody: the enrolled band came off the wrist and the signal came back. Whoever is wearing it now is unconfirmed.
+  const [prevCustody, setPrevCustody] = useState<number | null>(null);
+  if (lv.custodyBreakAt !== prevCustody) {
+    setPrevCustody(lv.custodyBreakAt);
+    if (lv.custodyBreakAt != null && !episode) {
+      setEpisode(true); setFlaggedAt(frame?.timestamp_ms ?? null);
+      notify(`Unknown data source on ${dev} · pulse lost at ${fmtClock(lv.custodyBreakAt)} · can't confirm it's ${who} · data quarantined`, "bad");
+    }
+  }
   if (status !== prevStatus) {
     setPrevStatus(status);
-    if (status === "UNVERIFIED_WEARER" && !episode && !lv.reenroll) {
+    if (status === "UNVERIFIED_WEARER" && !episode && !lv.reenroll && lv.custodyBreakAt == null) {
       setEpisode(true); setFlaggedAt(frame?.timestamp_ms ?? null);
       notify(`Unknown person wearing ${dev} · not ${who} · confidence ${frame?.confidence?.toFixed(0) ?? "—"}% · data quarantined`, "bad");
     } else if (status === "VERIFIED" && prevStatus) {
@@ -167,6 +176,10 @@ export default function CommandCenter() {
       notify(`Check-in suggested · ${who}'s heart rate ${Math.abs(d).toFixed(0)} bpm ${d < 0 ? "below" : "above"} their normal for 30 s · ${dev}`, "bad");
     } else if (checkinStart == null && prevCheckin != null) log(`${who}'s heart rate back within their normal range`, "ok");
   }
+  const confirmCustody = () => run("confirm wearer", async () => {
+    await api.confirmCustody();
+    log(`Coordinator confirmed ${who} is wearing ${dev} · checking resumes`, "ok");
+  });
   const hrRaised = (state?.sim_hr_offset ?? 0) !== 0;
   const toggleHr = () => run("heart rate", async () => {
     await api.simHr(hrRaised ? 0 : 30);
@@ -338,6 +351,11 @@ export default function CommandCenter() {
         /* ---------- Tab 1: Live Wearer Auth ---------- */
         <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-3">
           <LiveAuth frame={frame} state={state} view={lv} frameRef={ws.frameRef} templateRef={ws.templateRef}
+            hintAction={lv.custodyBreakAt != null ? (
+              <button type="button" onClick={confirmCustody} disabled={!!busy}
+                className="shrink-0 rounded-md bg-rose-600 px-2.5 py-0.5 text-[12px] font-semibold text-white hover:bg-rose-700 disabled:opacity-40">
+                Confirm it&apos;s {who}
+              </button>) : undefined}
             timeline={<ConfidenceTimeline samples={history} threshold={state?.verify_threshold ?? 60} />}
             side={<>
               <VerdictBreakdown frame={frame} state={state} />

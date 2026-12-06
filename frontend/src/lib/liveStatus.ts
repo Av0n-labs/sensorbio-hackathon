@@ -18,6 +18,8 @@ export type LiveView = {
   reenroll: string | null;
   /** A real alarm: an enrolled wearer's band is on someone else's wrist. */
   unknownWearer: boolean;
+  /** The enrolled band came off the wrist at this time and the signal since then isn't attributed to anyone yet. */
+  custodyBreakAt: number | null;
   /** No pulse, or too noisy for longer than a fidget (band off the wrist or loose). */
   offWrist: boolean;
   /** Confidence and pulse numbers mean something right now (hide stale values when off-wrist, unlinked or not enrolled here). */
@@ -43,6 +45,9 @@ export function liveView(frame: Frame | null, state: State | null, flaggedAt: nu
   const streaming = link === "STREAMING" || link === "SIM" || link === "REPLAY";
   const hr = frame?.hr_bpm;
   const offWrist = streaming && (status === "NO_PULSE" || (status === "MOTION_GATED" && gatedForMs > OFF_WRIST_AFTER_MS));
+  // Chain of custody: after the band was off the wrist, nobody can vouch for who put it back on until a person confirms.
+  const custodyBreakAt = enrolled ? (frame?.custody_break_at ?? state?.custody_break_at ?? null) : null;
+  const custody = custodyBreakAt != null && streaming && !offWrist;
 
   let reenroll: string | null = null;
   if (enrolled && live && state?.template_source && state.template_source !== "LIVE")
@@ -70,6 +75,7 @@ export function liveView(frame: Frame | null, state: State | null, flaggedAt: nu
   if (enrolled) {
     if (reenroll) Object.assign(wearer, { value: "Re-enroll on this band", tone: "warn" });
     else if (!streaming || offWrist) Object.assign(wearer, { value: `${who} · not checked`, tone: "neutral" });
+    else if (custody) Object.assign(wearer, { value: "Unknown source · not confirmed", tone: "bad" });
     else if (status === "VERIFIED") Object.assign(wearer, { value: `${who} confirmed`, tone: "ok" });
     else if (status === "UNVERIFIED_WEARER") Object.assign(wearer, { value: `Unknown person · not ${who}`, tone: "bad" });
     else if (status === "MOTION_GATED") Object.assign(wearer, { value: "Paused while moving", tone: "warn" });
@@ -92,6 +98,9 @@ export function liveView(frame: Frame | null, state: State | null, flaggedAt: nu
   } else if (reenroll && (status === "VERIFIED" || status === "UNVERIFIED_WEARER" || status === "ACQUIRING")) {
     bannerV = { label: "Enroll the wearer on this band", sub: `${reenroll}, so it can't be compared yet`, tone: "warn" };
     hint = { text: `Have ${who} sit still wearing ${band} for 30 seconds, then press Enroll wearer.`, tone: "warn" };
+  } else if (custody) {
+    bannerV = { label: "Unknown data source", sub: `${band} lost the pulse at ${fmtClock(custodyBreakAt!)} (taken off or loose), then the signal came back · can't confirm it's ${who} · new data quarantined${sim}`, tone: "bad" };
+    hint = { text: `Check who is wearing ${band}. If it is ${who}, press Confirm. Until then, readings are excluded from the study.`, tone: "bad" };
   } else if (status === "UNVERIFIED_WEARER") {
     bannerV = { label: "Unknown person wearing the band", sub: `Not ${who} · ${band}${flaggedAt ? ` · flagged ${fmtClock(flaggedAt)}` : ""} · new data quarantined${sim}`, tone: "bad" };
     hint = { text: `Check who is wearing ${band}. If it should be ${who}, return the band. Readings from now on are excluded from the study.`, tone: "bad" };
@@ -112,7 +121,8 @@ export function liveView(frame: Frame | null, state: State | null, flaggedAt: nu
 
   return {
     link, device, pid, steps: [bridge, bandStep, wrist, wearer], banner: bannerV, hint, reenroll,
-    unknownWearer: status === "UNVERIFIED_WEARER" && !reenroll && streaming, offWrist,
-    showNumbers: streaming && !offWrist && !reenroll,
+    unknownWearer: (status === "UNVERIFIED_WEARER" || custody) && !reenroll && streaming, offWrist,
+    custodyBreakAt: custody ? custodyBreakAt : null,
+    showNumbers: streaming && !offWrist && !reenroll && !custody,
   };
 }
