@@ -94,8 +94,8 @@ cd frontend && npm run lint && npx tsc --noEmit
 
 ## Team
 
-- **saurab200**, frontend: the Biotrix dashboard and UI, live band status, flagged time, baseline check-in, the chain-of-custody feature, the identity-threshold fix and benchmark tool, and iOS bridge fixes.
-- **samkitb**, backend: the FastAPI service, signal engine, Ed25519 audit chain, cohort model, data pipeline and the iOS SDK bridge.
+- **saurab200** (Avon Budhathoki): engineering. The FastAPI backend, signal engine, Ed25519 audit chain, the Biotrix dashboard, live band status, flagged time, baseline check-in, chain of custody, the identity-threshold fix and benchmark tool, and iOS bridge fixes.
+- **samkitb** (Samkit Bothra): the presentation and demo video, and the data pull.
 
 ## Privacy
 
