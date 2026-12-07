@@ -237,3 +237,7 @@ frontend/.next/
 !frontend/src/lib/
 backend.log
 frontend.log
+
+# local tooling
+.shots/
+*.png.tmp

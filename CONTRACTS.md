@@ -1,27 +1,6 @@
-# CONTRACTS.md: Wearer Integrity MVP (locked by Lead)
+# CONTRACTS.md: Biotrix API and WebSocket contracts
 
-Read this instead of exploring other directories. If a contract change is truly needed, report it to the Lead in your final report. Do not silently diverge.
-
-## 0. Ground rules for every agent
-- **Ownership:**
-  - `backend/` belongs to backend-agent.
-  - `frontend/` belongs to frontend-agent.
-  - `tests/` and `MORNING_HANDOFF.md` belong to qa-agent.
-  - `ios/`, `CONTRACTS.md`, `docs/` and `pull/` belong to the Lead.
-  - Never edit outside your own directory.
-- **No git operations.** No commit, push or branch switching, and no GitHub issue comments. Ignore the Issue #1 and push rules in `CLAUDE.md`: the owner said local commits only, done by the Lead.
-- **Never read or print `data/tidy/_id_map.json` or anything in `data/raw/`.** They contain participants' real identities. Only read `data/tidy/*.csv`, which is anonymized as `u01`…`u21`.
-- **Never print or log secrets from `.env`:** `SENSORBIO_API_KEY` and `SENSORBIO_SDK_KEY`.
-- **Python:** use the repo venv `./.venv/bin/python`. It is Python 3.15 and already has fastapi, uvicorn[standard], numpy, scipy, scikit-learn, pandas, cryptography, httpx, pytest and websockets. Don't create another venv.
-- **Ports:**
-  - 8000 is the backend, run by QA and the Lead.
-  - backend-agent self-tests on 8001.
-  - 3000 is the frontend. frontend-agent self-tests on 3001.
-  - Kill any server you start before you finish.
-- **Honesty:**
-  - SIM_DEMO data is synthetic, and the UI must label it `SIMULATED`.
-  - Cohort metrics come from real per-minute data with artificially spliced swaps. Report the numbers as they come out. Don't tune on the test week.
-  - No "FDA compliant" claims. Use "designed for 21 CFR Part 11 / ALCOA+ audit trails".
+The shapes the backend and the dashboard agree on.
 
 ## 1. Data already pulled (Sensor Bio REST API, Nov 17–Dec 5 2026)
 - Location: `data/tidy/`. The folder is gitignored.
@@ -58,7 +37,7 @@ Read this instead of exploring other directories. If a contract change is truly 
 
 There is no raw PPG or accelerometer waveform in the pulled data. The REST raw stream was empty. Raw PPG comes only live, from the Mobile SDK, via `/ws/ingest`.
 
-## 2. Backend layout (backend-agent)
+## 2. Backend layout
 ```
 backend/requirements.txt
 backend/app/{__init__,config,signal_engine,crypto_chain,sim,replay,cohort_engine,sdk_token,main}.py
@@ -67,7 +46,7 @@ backend/tests/test_*.py        # pytest unit tests for the backend's own modules
 - Run with `cd backend && ../.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`.
 - CORS: allow all origins.
 - `config.py` loads `../.env` itself, with no python-dotenv. `ROOT` = the repo root.
-- `BRIDGE_SECRET` comes from env, otherwise it is generated once into `backend/.secrets/bridge_secret` (chmod 600). The Lead adds `backend/.secrets/` and `recordings/` to `.gitignore`.
+- `BRIDGE_SECRET` comes from env, otherwise it is generated once into `backend/.secrets/bridge_secret` (chmod 600).
 
 ## 3. REST API (base `http://localhost:8000`)
 All bodies are JSON. Errors are `{"detail": str}` with a 4xx status.
@@ -290,7 +269,7 @@ type SwapResult = { band_a: string; band_b: string; hours: number;
   benchmark: Benchmark };
 ```
 
-## 7. iOS bridge (Lead): `ios/SensorBioBridge`
+## 7. iOS bridge: `ios/SensorBioBridge`
 - SwiftUI app with `SensorBioSDK` 4.3.1.
 - It mints a token through `POST /api/sdk/token`, then `registerUser`, `beginPairing`, and `recordActivity`, which starts the PPG stream.
 - It subscribes to `sensorBio.ppg`, `.snr` and `.hr`, batches every 200 ms into the canonical Packet, and sends it to `ws://<mac-lan-ip>:8000/ws/ingest?secret=…`.
