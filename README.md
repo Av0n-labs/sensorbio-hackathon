@@ -2,7 +2,7 @@
 
 **Is the person wearing the band the person who enrolled?** Biotrix is a reference client for the Sensor Bio V2 band. It checks who is wearing a band from its own pulse (PPG) signal, quarantines data it can't attribute, and seals every 5-second verdict into a tamper-evident, Ed25519-signed audit chain.
 
-Built in a weekend for **Hack the Waveform** (SHP × Sensor Bio, Austin, Dec 2026) by a two-person team.
+🥈 **2nd place at Hack the Waveform** (SHP × Sensor Bio, Austin, Dec 2026). Built in a weekend by a two-person team.
 
 ![Live view: enrolled wearer verified](docs/screenshots/biotrix_live_verified.png)
 
